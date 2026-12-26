@@ -145,7 +145,12 @@ private fun SetupScreen(folder: String, onFolder: (String) -> Unit, onSort: () -
 
 @Composable
 private fun FolderDialog(start: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val root = Environment.getExternalStorageDirectory()
+    val context = LocalContext.current
+    // First entry is internal storage, any others are SD cards
+    val roots = remember {
+        context.getExternalFilesDirs(null).filterNotNull().map { File(it.path.substringBefore("/Android/")) }
+    }
+    val root = roots.firstOrNull() ?: Environment.getExternalStorageDirectory()
     var dir by remember { mutableStateOf(File(start)) }
     var children by remember { mutableStateOf(emptyList<File>()) }
     LaunchedEffect(dir) {
@@ -161,13 +166,22 @@ private fun FolderDialog(start: String, onPick: (String) -> Unit, onDismiss: () 
         dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
         title = { Text(dir.absolutePath, style = MaterialTheme.typography.titleSmall) },
         text = {
-            LazyColumn(Modifier.height(360.dp)) {
-                if (dir != root) item {
+            Column {
+            Row {
+                roots.forEachIndexed { i, volume ->
+                    TextButton({ dir = volume }) {
+                        Text(if (i == 0) "Internal" else if (roots.size == 2) "SD card" else "SD card $i")
+                    }
+                }
+            }
+            LazyColumn(Modifier.height(320.dp)) {
+                if (dir !in roots) item {
                     Text(".. (up)", Modifier.fillMaxWidth().clickable { dir = dir.parentFile ?: root }.padding(12.dp))
                 }
                 items(children) { child ->
                     Text(child.name, Modifier.fillMaxWidth().clickable { dir = child }.padding(12.dp))
                 }
+            }
             }
         }
     )
